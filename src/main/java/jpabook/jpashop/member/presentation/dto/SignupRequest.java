@@ -1,6 +1,7 @@
 package jpabook.jpashop.member.presentation.dto;
 
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jpabook.jpashop.member.application.dto.SignupCommand;
 
@@ -9,6 +10,7 @@ public record SignupRequest(
 		String username,
 
 		@NotBlank
+		@Min(8)
 		String password,
 
 		@NotBlank

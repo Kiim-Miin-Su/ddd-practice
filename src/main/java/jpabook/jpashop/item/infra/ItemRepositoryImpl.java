@@ -1,5 +1,6 @@
 package jpabook.jpashop.item.infra;
 
+import jakarta.persistence.EntityManager;
 import jpabook.jpashop.item.domain.Item;
 import jpabook.jpashop.item.domain.ItemRepository;
 import lombok.NonNull;
@@ -14,6 +15,7 @@ import java.util.Optional;
 public class ItemRepositoryImpl implements ItemRepository {
 
 	private final ItemJpaRepository itemRepository;
+	private final EntityManager em;
 
 	@Override
 	public Item save(@NonNull Item item) {
@@ -32,7 +34,8 @@ public class ItemRepositoryImpl implements ItemRepository {
 
 	@Override
 	public List<Item> findAll() {
-		return this.itemRepository.findAll();
+		return this.em.createQuery("select i from Item i", Item.class)
+				.getResultList();
 	}
 
 	@Override
