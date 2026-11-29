@@ -12,4 +12,5 @@ public class PasswordConfig {
 	PasswordEncoder passwordEncoder() {
 		return new BCryptPasswordEncoder();
 	}
+
 }
