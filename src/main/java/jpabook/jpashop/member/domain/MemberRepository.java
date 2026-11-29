@@ -1,5 +1,6 @@
 package jpabook.jpashop.member.domain;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface MemberRepository {
@@ -7,6 +8,8 @@ public interface MemberRepository {
 	public Member register(Member member);
 
 	public Optional<Member> findById(Long id);
+
+	public List<Member> findAll();
 
 	public void deleteById(Long id);
 

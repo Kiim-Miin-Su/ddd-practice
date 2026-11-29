@@ -8,6 +8,6 @@ public record SignupResponse(
 		MemberAddressResponse memberAddressResponse
 ) {
 	public static SignupResponse from(MemberView memberView) {
-		return new SignupResponse(memberView.username(), memberView.email(), MemberAddressResponse.from(memberView.address()));
+		return new SignupResponse(memberView.username(), memberView.email(), MemberAddressResponse.of(memberView.city(), memberView.street(), memberView.zipcode()));
 	}
 }
