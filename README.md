@@ -26,12 +26,15 @@
 
 `username`, `password`, `email`에는 `@NotBlank`가, `email`에는 `@Email`이 선언되어 있다. [MemberController.signup()](src/main/java/jpabook/jpashop/member/presentation/MemberController.java)은 `@Valid`로 요청 DTO의 검증을 실행한다. 주소 필드에는 별도 검증 어노테이션이 없다. 비밀번호는 [PasswordConfig](src/main/java/jpabook/jpashop/config/PasswordConfig.java)의 `BCryptPasswordEncoder`로 인코딩한 뒤 회원 엔티티에 저장한다.
 
-성공하면 컨트롤러가 [SignupResponse](src/main/java/jpabook/jpashop/member/presentation/dto/SignupResponse.java)를 [ApiResponse](src/main/java/jpabook/jpashop/common/response/ApiResponse.java)의 `data`에 담아 반환한다. 응답에는 비밀번호와 회원 ID가 포함되지 않는다. `ApiResponse`의 값이 `null`인 필드는 JSON에서 제외된다.
+비밀번호에는 `@Length(min = 4)`도 선언되어 있어 최소 4글자인지 검사한다. 기존 수치 검증 어노테이션 `@Min`은 제거했다.
+
+성공하면 컨트롤러가 [SignupResponse](src/main/java/jpabook/jpashop/member/presentation/dto/SignupResponse.java)를 [ApiResponse](src/main/java/jpabook/jpashop/common/response/ApiResponse.java)의 `data`에 담아 반환한다. 응답에는 회원 ID가 포함되고 비밀번호는 포함되지 않는다. 아래 `id`는 예시이며 실제 값은 저장 시 생성된다. `ApiResponse`의 값이 `null`인 필드는 JSON에서 제외된다.
 
 ```json
 {
   "success": true,
   "data": {
+    "id": 1,
     "username": "memberA",
     "email": "memberA@example.com",
     "memberAddressResponse": {
@@ -102,7 +105,9 @@ flowchart LR
 ./gradlew test --offline
 ```
 
-2026-11-30 실행 결과는 테스트 4개 통과다. [MemberRepositoryTest](src/test/java/jpabook/jpashop/member/MemberRepositoryTest.java)의 회원 가입·사용자명 중복·이메일 중복 3개와 [JpashopApplicationTests](src/test/java/jpabook/jpashop/JpashopApplicationTests.java)의 컨텍스트 로딩 1개를 포함한다. 회원 가입 테스트는 `MemberView.city()`와 비밀번호 인코딩 결과를 확인한다.
+2026-11-30 최신 실행 결과는 테스트 5개 통과다. [MemberRepositoryTest](src/test/java/jpabook/jpashop/member/MemberRepositoryTest.java)의 회원 가입·사용자명 중복·이메일 중복·이름 변경 4개와 [JpashopApplicationTests](src/test/java/jpabook/jpashop/JpashopApplicationTests.java)의 컨텍스트 로딩 1개를 포함한다. 회원 가입 테스트는 `MemberView.city()`와 비밀번호 인코딩 결과를 확인한다. 이 테스트들은 서비스를 직접 호출하므로 컨트롤러의 `@Valid`와 비밀번호 `@Length(min = 4)` 동작을 검증하지 않는다.
+
+프로젝트 실행 클래스패스의 Hibernate Validator로 `SignupRequest`를 별도 검사했다. 영문·숫자 각각 3글자는 실패하고 4글자는 통과했으며, 공백 4글자는 `@NotBlank`로 실패했다. 총 5가지 입력을 확인한 일회성 검사로, 저장소의 자동 회귀 테스트나 HTTP 요청 테스트에 포함되지는 않는다.
 
 [테스트 설정](src/test/resources/application.yml)에서 `jdbc:h2:mem:jpashop-member-test`와 `ddl-auto: create`를 공통으로 지정한다. 테스트 클래스에 있던 개별 DB 설정은 이 파일로 옮겼다. 이 프로젝트의 테스트 설정이 인메모리 DB 사용을 보장한다.
 
@@ -125,11 +130,19 @@ flowchart LR
 | 표현 | [MemberController.findAll()](src/main/java/jpabook/jpashop/member/presentation/MemberController.java) | [ItemController.findAll()](src/main/java/jpabook/jpashop/item/presentation/ItemController.java) | 응용 DTO를 응답 DTO로 바꾸고 HTTP 상태와 `ApiResponse` 구성 |
 | 응용 | [MemberService.findAll()](src/main/java/jpabook/jpashop/member/application/MemberService.java) | [ItemService.findAll()](src/main/java/jpabook/jpashop/item/application/ItemService.java) | `@Transactional(readOnly = true)` 안에서 조회 후 View로 변환 |
 | 도메인 | [MemberRepository.findAll()](src/main/java/jpabook/jpashop/member/domain/MemberRepository.java) | [ItemRepository](src/main/java/jpabook/jpashop/item/domain/ItemRepository.java) | 응용 서비스가 사용할 저장소 인터페이스 정의 |
-| 인프라 | [MemberRepositoryImpl](src/main/java/jpabook/jpashop/member/infra/MemberRepositoryImpl.java) | [ItemRepositoryImpl](src/main/java/jpabook/jpashop/item/infra/ItemRepositoryImpl.java), [ItemJpaRepository](src/main/java/jpabook/jpashop/item/infra/ItemJpaRepository.java) | 도메인 저장소 인터페이스를 구현하고 Spring Data JPA에 위임 |
+| 인프라 | [MemberRepositoryImpl](src/main/java/jpabook/jpashop/member/infra/MemberRepositoryImpl.java) | [ItemRepositoryImpl](src/main/java/jpabook/jpashop/item/infra/ItemRepositoryImpl.java), [ItemJpaRepository](src/main/java/jpabook/jpashop/item/infra/ItemJpaRepository.java) | 도메인 저장소 인터페이스를 구현하고 회원 목록은 Spring Data JPA, 상품 목록은 EntityManager의 JPQL로 조회 |
 
-호출은 `Controller → Service → Repository 구현체 → JpaRepository`로 이어진다. 소스 의존성에서는 서비스가 도메인의 저장소 인터페이스를 사용하고, 인프라 구현체가 그 인터페이스를 구현한다. `MemberRepositoryImpl`에 남긴 JPQL 코드는 주석이며 실제 조회는 Spring Data JPA에 위임한다.
+호출은 `Controller → Service → Repository 구현체`로 이어진다. 회원 조회는 `JpaRepository`, 상품 목록 조회는 `EntityManager.createQuery("select i from Item i", Item.class)`를 사용한다. 소스 의존성에서는 서비스가 도메인의 저장소 인터페이스를 사용하고, 인프라 구현체가 그 인터페이스를 구현한다. `MemberRepositoryImpl`에 남긴 JPQL 코드는 주석이며 실제 조회는 Spring Data JPA에 위임한다.
 
 회원 응답은 `MemberView`에서 주소 문자열을 받아 `MemberAddressResponse.of(...)`로 묶는다. 따라서 표현 계층의 주소 응답 DTO는 도메인 `Address`를 직접 참조하지 않는다. 상품의 `ItemView`·`ItemResponse`와 생성 DTO는 아직 `List<Category>` 엔티티를 직접 담는다. 회원과 같은 수준의 DTO 분리가 끝난 상태는 아니다.
+
+### 회원 이름 변경과 변경 감지
+
+`MemberService.updateMemberUsername(memberId, username)`은 트랜잭션 안에서 이름 중복을 확인하고 회원을 조회한 뒤 `Member.changeUsername(username)`을 호출한다. 별도 `save()` 호출 없이 관리 중인 엔티티의 변경을 트랜잭션 종료 시 반영하는 학습 코드다. 현재 도메인 메서드의 이름 길이 검사는 주석 처리되어 있다.
+
+`MemberService.findUser(memberId)`는 회원을 조회해 ID가 포함된 `MemberView`로 반환한다. 회원이 없으면 `IllegalArgumentException`을 던진다. 이름 변경과 단건 조회는 응용 서비스에만 있으며, 대응하는 컨트롤러 엔드포인트는 아직 없다.
+
+`회원가입_유저이름_변경()` 테스트는 테스트 메서드 전체를 하나의 트랜잭션으로 묶지 않는다. 가입 후 이름을 `kiim`에서 `minsu`로 바꾸고, 서비스의 별도 조회와 저장소의 `existsByUsername("minsu")`로 변경이 반영됐는지 확인한다. 이름 변경 시 중복·없는 ID에 대한 실패 경로는 이 테스트에서 검증하지 않는다.
 
 ## 6. 도메인 객체의 상태와 연관관계
 
@@ -145,18 +158,18 @@ flowchart LR
 
 ## 7. 미완료 항목과 문서 대조
 
-현재 변경 코드를 그대로 호출한 결과 다음 문제가 남아 있다. 아래 호출은 테스트 소스에 추가한 회귀 테스트가 아니라 컴파일된 클래스를 이용한 일회성 확인이다.
+이전 재고 예외의 메시지 누락은 `13bca3c`에서 문자열 생성자에 `super(message)`를 추가해 수정됐다. 현재 재고 경계값과 주소 누락 문제는 남아 있다. 아래 호출 결과는 앞선 일회성 Java 확인이며 회귀 테스트로 추가한 것은 아니다.
 
 - `Item` 재고가 5일 때 `decreaseQuantity(5)`는 `rest <= 0` 조건으로 예외를 던진다. `decreaseQuantity(0)`은 허용되고 `decreaseQuantity(-1)`은 재고를 6으로 늘린다.
-- `NotEnoughStockException("probe message").getMessage()`는 `null`이다. 생성자가 `super(message)`를 호출하지 않는다.
 - 주소가 `null`인 `Member`를 `MemberView.from()`에 전달하면 `NullPointerException`이 발생한다. 현재 회원 테스트는 주소가 있는 경우만 다룬다.
+- 회원 이름 변경의 길이 제한은 현재 비활성화되어 있다.
 - 상품 응답의 `Category` 엔티티와 양방향 연관관계를 HTTP로 직렬화하는 동작은 확인하지 않았다.
 
 | 문서화 대상 | 2026-11-30 대조 결과 |
 | --- | --- |
-| README | 회원 가입·목록, 상품 목록·생성 DTO, 재고·연관관계, 테스트 결과를 현재 코드와 대조 |
+| README | 회원 가입·목록·단건 조회·이름 변경, 상품 목록·생성 DTO, 재고·연관관계, 테스트 결과를 현재 코드와 대조 |
 | `PROMPT.md` | 저장소 내 파일 없음 |
 | Figma | 저장소와 기존 프로젝트 기록에 연결된 파일·노드 정보 없음 |
-| 포트폴리오 자료 | 별도 작업 공간의 `portfolio_builder/INFO.md`에 이번 학습 범위·검증·미완료 항목을 기록하는 대상 |
+| 포트폴리오 자료 | 별도 작업 공간의 `portfolio_builder/INFO.md`에 이번 학습 범위·검증·미완료 항목을 기록 |
 
 이 기록은 학습 코드와 로컬 검증을 설명한다. 새 API의 HTTP 검증, 원격 push, 운영 배포를 완료했다는 의미는 아니다.
