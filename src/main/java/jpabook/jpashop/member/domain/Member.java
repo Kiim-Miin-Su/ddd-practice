@@ -47,8 +47,8 @@ public class Member {
 	}
 
 	public void changeUsername(String username) {
-		if (username.length() < 6)
-			throw new IllegalArgumentException("username too short");
+//		if (username.length() < 6)
+//			throw new IllegalArgumentException("username too short");
 
 		this.username = username;
 	}

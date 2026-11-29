@@ -79,4 +79,19 @@ public class MemberRepositoryTest {
 		Assertions.assertTrue(this.memberRepository.existsByEmail("test@gmail.com"));
 		Assertions.assertFalse(this.memberRepository.existsByEmail("leet-cat@gmail.com"));
 	}
+
+	@Test
+	public void 회원가입_유저이름_변경() throws Exception {
+		// given
+		SignupRequest request = new SignupRequest("kiim", "123456", "kms545487@gmail.com", "Seoul", "Wangsibni", "54321");
+		MemberView member = this.memberService.signup(request.toCommand());
+
+		// when
+		this.memberService.updateMemberUsername(member.id(), "minsu");
+
+		// then
+		Assertions.assertEquals("minsu", this.memberService.findUser(member.id()).username());
+		Assertions.assertTrue(this.memberRepository.existsByUsername("minsu"));
+
+	}
 }

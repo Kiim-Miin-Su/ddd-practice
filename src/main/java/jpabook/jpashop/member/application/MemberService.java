@@ -56,4 +56,9 @@ public class MemberService {
 
 		member.changeUsername(username); // save method가 없어도 트랜잭션 커밋 -> 영속성 컨텍스트의 스냅샷 비교 후 UPDATE 쿼리 자동 실행
 	}
+
+	@Transactional
+	public MemberView findUser(Long memberId) {
+		return MemberView.from(this.memberRepository.findById(memberId).orElseThrow(() -> new IllegalArgumentException("Member not found: " + memberId)));
+	}
 }
