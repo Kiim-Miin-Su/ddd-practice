@@ -1,11 +1,9 @@
 package jpabook.jpashop.member.presentation.dto;
 
-import jpabook.jpashop.member.domain.vo.Address;
-
 public record MemberAddressResponse(String city, String street, String zipcode) {
 
-	public static MemberAddressResponse from(Address address) {
-		if (address == null) return null;
-		return new MemberAddressResponse(address.getCity(), address.getStreet(), address.getZipcode());
+	public static MemberAddressResponse of(String city, String street, String zipcode) {
+		if (city == null) return null;
+		return new MemberAddressResponse(city, street, zipcode);
 	}
 }
