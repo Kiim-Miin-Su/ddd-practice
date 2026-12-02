@@ -18,11 +18,19 @@ repositories {
 }
 
 dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
     implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
-//	DB
+
+    //	DB
     implementation("org.springframework.boot:spring-boot-h2console:4.1.3")
+    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
+
+    // security
+    implementation("org.springframework.boot:spring-boot-starter-security")
+//    implementation("org.springframework.security:spring-security-web:7.2.0") 윗 줄이 더 상위 객체
+
+    // validation
+    implementation("org.springframework.boot:spring-boot-starter-validation:4.2.0")
 
     compileOnly("org.projectlombok:lombok")
     developmentOnly("org.springframework.boot:spring-boot-devtools")
