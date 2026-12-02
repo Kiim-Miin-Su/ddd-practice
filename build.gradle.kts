@@ -22,7 +22,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
 
     //	DB
-    implementation("org.springframework.boot:spring-boot-h2console:4.1.3")
+//    implementation("org.springframework.boot:spring-boot-h2console:4.1.3")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 
     // security
