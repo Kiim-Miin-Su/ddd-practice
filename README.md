@@ -1,6 +1,6 @@
-# 회원·상품 API를 DDD 4계층으로 읽기
+# 회원·상품·주문 API를 DDD 4계층으로 읽기
 
-이 문서는 현재 코드의 회원 가입·목록 조회와 상품 목록 조회를 표현·응용·도메인·인프라 계층에 대응해 설명한다. 2026-11-30까지의 학습 구현과 검증 범위를 기록한다.
+이 문서는 회원 가입·목록 조회, 상품 목록 조회와 주문 생성을 표현·응용·도메인·인프라 계층에 대응해 설명한다. 2026-12-05 기준 도메인 모듈 분리 직전의 학습 구현과 검증 범위를 기록한다. 현재는 하나의 Gradle 프로젝트 안에 도메인별 패키지가 있으며, `OrderService`가 회원·상품·주문 Repository를 함께 사용한다.
 
 ## 1. 요청과 응답
 
@@ -105,15 +105,17 @@ flowchart LR
 ./gradlew test --offline
 ```
 
-2026-11-30 최신 실행 결과는 테스트 5개 통과다. [MemberRepositoryTest](src/test/java/jpabook/jpashop/member/MemberRepositoryTest.java)의 회원 가입·사용자명 중복·이메일 중복·이름 변경 4개와 [JpashopApplicationTests](src/test/java/jpabook/jpashop/JpashopApplicationTests.java)의 컨텍스트 로딩 1개를 포함한다. 회원 가입 테스트는 `MemberView.city()`와 비밀번호 인코딩 결과를 확인한다. 이 테스트들은 서비스를 직접 호출하므로 컨트롤러의 `@Valid`와 비밀번호 `@Length(min = 4)` 동작을 검증하지 않는다.
+2026-12-05 실행에서는 `compileJava`와 `compileTestJava`가 통과했지만 테스트 5개 모두 애플리케이션 컨텍스트 생성 단계에서 실패했다. 원인은 `Failed to determine a suitable driver class`다. 현재 빌드에는 H2 의존성이 없고, 메인·테스트 설정의 datasource 항목도 주석 처리되어 있다. 이번 커밋에서는 빌드·DB 설정을 변경하지 않았다.
+
+2026-11-30에는 테스트 5개가 통과한 이력이 있다. [MemberRepositoryTest](src/test/java/jpabook/jpashop/member/MemberRepositoryTest.java)의 회원 가입·사용자명 중복·이메일 중복·이름 변경 4개와 [JpashopApplicationTests](src/test/java/jpabook/jpashop/JpashopApplicationTests.java)의 컨텍스트 로딩 1개다. 회원 가입 테스트는 `MemberView.city()`와 비밀번호 인코딩 결과를 확인한다. 이 테스트들은 서비스를 직접 호출하므로 컨트롤러의 `@Valid`와 비밀번호 `@Length(min = 4)` 동작을 검증하지 않는다. 이전 통과 결과를 현재 설정의 통과 근거로 사용하지 않는다.
 
 프로젝트 실행 클래스패스의 Hibernate Validator로 `SignupRequest`를 별도 검사했다. 영문·숫자 각각 3글자는 실패하고 4글자는 통과했으며, 공백 4글자는 `@NotBlank`로 실패했다. 총 5가지 입력을 확인한 일회성 검사로, 저장소의 자동 회귀 테스트나 HTTP 요청 테스트에 포함되지는 않는다.
 
-[테스트 설정](src/test/resources/application.yml)에서 `jdbc:h2:mem:jpashop-member-test`와 `ddl-auto: create`를 공통으로 지정한다. 테스트 클래스에 있던 개별 DB 설정은 이 파일로 옮겼다. 이 프로젝트의 테스트 설정이 인메모리 DB 사용을 보장한다.
+[테스트 설정](src/test/resources/application.yml)의 `jdbc:h2:mem:jpashop-member-test`와 `ddl-auto: create`는 현재 주석 상태다. 이 파일만으로 인메모리 DB 실행이 보장되지 않는다.
 
-새 목록 조회 API의 HTTP 요청·응답 직렬화, 상품 저장소 CRUD, 연관관계의 영속성 전파는 현재 자동 테스트로 검증하지 않았다. 재고 경계값과 주소 누락에 대한 별도 Java 호출 결과는 아래 미완료 항목에 기록했다.
+2026-12-05 별도 임시 Java 검사에서는 요청→Command 변환, 전량 주문을 포함한 재고 차감, 주문·배송 초기 상태, 양방향 참조, 가격·총액, 취소 시 재고 복원, 중복 취소·재고 부족·0/음수 주문 수량·배송 완료 후 취소 거부와 거부 시 상태 보존 등 12개 검사를 통과했다. 프로젝트 실행 클래스패스로 도메인 객체를 직접 호출한 일회성 검사이며, 저장소의 회귀 테스트에 추가하지 않았다.
 
-기본 [DB 설정](src/main/resources/application.yml)은 로컬 H2 TCP 연결과 `ddl-auto: create`를 사용한다. 기본 설정으로 앱을 시작하면 연결된 DB 스키마에 영향을 줄 수 있으므로 실행 환경의 DB 설정을 먼저 확인해야 한다.
+주문 서비스의 DB 저장·롤백, cascade에 의한 INSERT, HTTP 요청 검증과 응답 직렬화는 이번에 실행하지 않았다. [메인 DB 설정](src/main/resources/application.yml)의 H2 TCP 연결과 `ddl-auto: create`도 현재 주석 상태다.
 
 ## 5. 회원·상품 목록 조회의 4계층 흐름
 
@@ -150,26 +152,63 @@ flowchart LR
 | --- | --- | --- |
 | [Item](src/main/java/jpabook/jpashop/item/domain/Item.java) | `create()`, `increaseQuantity()`, `decreaseQuantity()` | 추상 클래스를 구체 클래스로 바꾸고 전체 setter를 제거해 생성과 재고 변경을 메서드로 표현 |
 | [NotEnoughStockException](src/main/java/jpabook/jpashop/item/domain/exception/NotEnoughStockException.java) | `RuntimeException` 상속 | 재고 감소 조건을 만족하지 못하면 던지는 도메인 예외 |
-| [Order](src/main/java/jpabook/jpashop/order/domain/Order.java) | `setMember()`, `addOrderItem()`, `setDelivery()` | 한 메서드에서 연관관계 양쪽 참조 설정 |
+| [Order](src/main/java/jpabook/jpashop/order/domain/Order.java) | `create()`, `cancle()`, `getTotalPrice()`, 연관관계 메서드 | 회원·배송·주문상품 연결, 주문일시 설정, 취소 및 총액 계산 |
+| [OrderItem](src/main/java/jpabook/jpashop/order/domain/OrderItem.java) | `create()`, `cancel()`, `getTotalPrice()` | 수량·재고 검사, 주문가격 기록, 재고 차감·복원과 항목 금액 계산 |
+| [Delivery](src/main/java/jpabook/jpashop/order/domain/Delivery.java) | `status = READY` | 새 배송의 초기 상태 설정 |
 | `Order.orderItems`, `Order.delivery` | `cascade = ALL`, 배송 `LAZY` | 주문에서 주문 항목·배송으로 영속성 작업 전파, 배송 지연 조회 지정 |
 | [Category](src/main/java/jpabook/jpashop/item/domain/Category.java) | `addChildCategory()`, 상품·부모 `LAZY` | 자식 목록과 부모 참조를 함께 설정하고 지연 조회 지정 |
 
-`cascade = ALL`에는 삭제 전파도 포함된다. 연관관계 편의 메서드와 cascade 설정을 추가했지만, 주문 생성·취소 서비스나 HTTP API까지 구현한 것은 아니다.
+`cascade = ALL`에는 삭제 전파도 포함된다. 주문 생성 서비스와 `POST /order`는 작성했으며, 취소는 도메인 메서드 `Order.cancle()`까지만 있다. 취소 서비스와 HTTP API는 아직 없다.
+
+### 주문 생성 계약과 모듈 분리 전 구조
+
+`POST /order`는 다음 JSON을 받는다. `memberId`는 필수이며, `orderLines`는 비어 있으면 안 된다. 각 항목은 필수 상품 ID와 양수 수량을 받고, 배송지의 세 문자열에는 `@NotBlank`가 적용된다. 목록 원소와 배송 객체의 내부 필드는 `@Valid`로 검증하도록 선언했다.
+
+```json
+{
+  "memberId": 1,
+  "orderLines": [
+    { "itemId": 10, "quantity": 2 },
+    { "itemId": 20, "quantity": 1 }
+  ],
+  "delivery": {
+    "city": "Seoul",
+    "street": "Example Street",
+    "zipcode": "12345"
+  }
+}
+```
+
+| 계층 | 코드 | 처리 |
+| --- | --- | --- |
+| 표현 | [OrderController](src/main/java/jpabook/jpashop/order/presentation/OrderController.java), [CreateOrderRequest](src/main/java/jpabook/jpashop/order/presentation/dto/CreateOrderRequest.java), `CreateOrderLine`, `DeliverRequest` | 요청 검증과 Command 변환, `201` 응답 구성 |
+| 응용 | [OrderService](src/main/java/jpabook/jpashop/order/application/OrderService.java), `CreateOrderCommand`, `OrderCommandLine`, `DeliveryCommand`, `OrderInfo` | 트랜잭션 안에서 회원·상품 조회, 주소·배송 생성, 주문상품·주문 생성 호출과 저장 |
+| 도메인 | `Order`, `OrderItem`, `Delivery`, [OrderRepository](src/main/java/jpabook/jpashop/order/domain/OrderRepository.java), `Item.decreaseQuantity()` | 주문 생성·취소 규칙, 재고 변경, 주문 저장 계약 |
+| 인프라 | [OrderRepositoryImpl](src/main/java/jpabook/jpashop/order/infrastructure/OrderRepositoryImpl.java), `OrderJpaRepository` | `OrderRepository.save()`를 Spring Data JPA에 위임 |
+
+`CreateOrderRequest.orderLines`는 `List<OrderCommandLine>`으로, `DeliverRequest`는 `DeliveryCommand`로 변환된다. 서비스는 상품 ID로 조회한 `Item`과 수량을 `OrderItem.create()`에 넘긴다. 이 팩터리는 상품가격을 주문가격으로 기록하고 재고를 차감한다. `Order.create()`에는 `orderItems.toArray(OrderItem[]::new)`로 변환한 배열을 전달한다. 현재 팩터리가 `OrderItem...` 가변 인자를 받기 때문이다.
+
+주문일시는 `Order.create()`에서, 초기 주문·배송 상태는 엔티티 필드에서 설정한다. 생성 요청에 가격·상태·주문일시를 받지 않는다. 배송과 주문상품은 주문에 연결하고 `OrderRepository.save(order)`로 함께 저장하도록 구성했다.
+
+현재 컨트롤러 반환 타입은 `ApiResponse<OrderInfo>`다. `OrderInfo`가 `Member`, `List<OrderItem>`, `Delivery` 엔티티를 직접 포함한다. `Member`의 비밀번호 필드와 양방향 참조가 응답에 노출될 수 있고 순환 직렬화 문제가 있어 응답 계약 정리가 필요하다. 작성된 `CreateOrderResponse`는 아직 컨트롤러에서 사용하지 않으며 이 DTO 역시 일부 엔티티를 포함한다. 정상 JSON 응답을 HTTP로 확인한 상태는 아니다.
+
+도메인 모듈 분리는 다음 학습 단계다. 현재 주문 서비스의 여러 Repository 사용, 도메인 간 엔티티 연관관계, `OrderCommandLine`의 사용하지 않는 표현 DTO import와 엔티티를 포함한 응답 구조가 남아 있다.
 
 ## 7. 미완료 항목과 문서 대조
 
-이전 재고 예외의 메시지 누락은 `13bca3c`에서 문자열 생성자에 `super(message)`를 추가해 수정됐다. 현재 재고 경계값과 주소 누락 문제는 남아 있다. 아래 호출 결과는 앞선 일회성 Java 확인이며 회귀 테스트로 추가한 것은 아니다.
+이전 재고 예외의 메시지 누락은 `13bca3c`에서 문자열 생성자에 `super(message)`를 추가해 수정됐다. 이번 변경에서는 전량 주문을 허용하고 주문상품 생성 시 재고를 차감하도록 연결했다. 아래 항목은 분리 전 단계에서 남아 있는 제한사항이다.
 
-- `Item` 재고가 5일 때 `decreaseQuantity(5)`는 `rest <= 0` 조건으로 예외를 던진다. `decreaseQuantity(0)`은 허용되고 `decreaseQuantity(-1)`은 재고를 6으로 늘린다.
+- `Item.decreaseQuantity()`를 직접 호출하면 0/음수 수량을 거부하지 않는다. 주문상품 생성 경로는 `OrderItem.create()`에서 양수 검사를 먼저 수행한다.
 - 주소가 `null`인 `Member`를 `MemberView.from()`에 전달하면 `NullPointerException`이 발생한다. 현재 회원 테스트는 주소가 있는 경우만 다룬다.
 - 회원 이름 변경의 길이 제한은 현재 비활성화되어 있다.
 - 상품 응답의 `Category` 엔티티와 양방향 연관관계를 HTTP로 직렬화하는 동작은 확인하지 않았다.
+- 주문 응답 DTO 정리, 주문 전용 회귀 테스트, DB·HTTP 검증과 도메인 모듈 분리는 미완료다.
 
-| 문서화 대상 | 2026-11-30 대조 결과 |
+| 문서화 대상 | 2026-12-05 대조 결과 |
 | --- | --- |
-| README | 회원 가입·목록·단건 조회·이름 변경, 상품 목록·생성 DTO, 재고·연관관계, 테스트 결과를 현재 코드와 대조 |
+| README | 기존 회원·상품 설명에 주문 생성 계약, 재고 차감·취소, 모듈 분리 전 구조와 최신 검증 결과를 반영 |
 | `PROMPT.md` | 저장소 내 파일 없음 |
 | Figma | 저장소와 기존 프로젝트 기록에 연결된 파일·노드 정보 없음 |
 | 포트폴리오 자료 | 별도 작업 공간의 `portfolio_builder/INFO.md`에 이번 학습 범위·검증·미완료 항목을 기록 |
 
-이 기록은 학습 코드와 로컬 검증을 설명한다. 새 API의 HTTP 검증, 원격 push, 운영 배포를 완료했다는 의미는 아니다.
+이 기록은 학습 코드와 로컬 검증을 설명한다. 원격 반영 여부는 해당 Git 커밋·브랜치로 확인하며, 주문 API의 HTTP 검증이나 운영 배포 완료를 뜻하지 않는다.

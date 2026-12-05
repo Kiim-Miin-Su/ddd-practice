@@ -59,8 +59,9 @@ public class Item {
 	 * @param quantity you want to decrease
 	 */
 	public void decreaseQuantity(int quantity) {
-		int rest = this.stockQuantity - quantity;
-		if (rest <= 0) throw new NotEnoughStockException("quantity must be greater than 0");
-		this.stockQuantity = rest;
+		if (this.stockQuantity < quantity)
+			throw new NotEnoughStockException("quantity must be greater than item's stock quantity");
+
+		this.stockQuantity -= quantity;
 	}
 }
