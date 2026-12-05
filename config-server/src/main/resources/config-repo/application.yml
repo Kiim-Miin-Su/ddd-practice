@@ -1,0 +1,5 @@
+# Shared client properties only; application names, ports and databases belong to each service.
+logging:
+  pattern:
+    console: '%clr(%d{yyyy-MM-dd | HH:mm:ss.SSS}){faint} %clr([%-5level]) %clr(%-52(%class{0}.%method)){cyan} | %msg%n'
+    file: '%d{yyyy-MM-dd | HH:mm:ss.SSS} [%-5level] %-52(%class{0}.%method) | %msg%n'

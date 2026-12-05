@@ -1,52 +1,83 @@
+import io.spring.gradle.dependencymanagement.dsl.DependencyManagementExtension
+
 plugins {
-    java
-    id("org.springframework.boot") version "4.2.0"
-    id("io.spring.dependency-management") version "1.1.7"
+    base
+    id("org.springframework.boot") version "4.2.0" apply false
+    id("io.spring.dependency-management") version "1.1.7" apply false
 }
 
-group = "jpabook"
-version = "0.0.1-SNAPSHOT"
+allprojects {
+    group = "jpabook"
+    version = "0.0.1-SNAPSHOT"
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
+    repositories {
+        mavenCentral()
+    }
+
+    // 서비스는 다른 프로젝트의 코드나 테스트에 의존할 수 없다.
+    configurations.configureEach {
+        dependencies.whenObjectAdded {
+            if (this is ProjectDependency) {
+                throw GradleException("Project dependencies are forbidden: ${project.path} -> $this")
+            }
+        }
     }
 }
 
-repositories {
-    mavenCentral()
+subprojects {
+    apply(plugin = "java")
+    apply(plugin = "org.springframework.boot")
+    apply(plugin = "io.spring.dependency-management")
+
+    extensions.configure<JavaPluginExtension> {
+        toolchain {
+            languageVersion = JavaLanguageVersion.of(21)
+        }
+    }
+
+    extensions.configure<DependencyManagementExtension> {
+        imports {
+            mavenBom("org.springframework.cloud:spring-cloud-dependencies:2026.0.0")
+        }
+    }
+
+    dependencies {
+        "testImplementation"("org.springframework.boot:spring-boot-starter-test")
+        "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    }
+
+    tasks.withType<JavaCompile>().configureEach {
+        options.encoding = "UTF-8"
+    }
+
+    tasks.withType<Test>().configureEach {
+        useJUnitPlatform()
+    }
+
+    tasks.named("jar") {
+        enabled = false
+    }
 }
 
-dependencies {
-    implementation("org.springframework.boot:spring-boot-starter-thymeleaf")
-    implementation("org.springframework.boot:spring-boot-starter-webmvc")
-
-    //	DB
-//    implementation("org.springframework.boot:spring-boot-h2console:4.1.3")
-    implementation("org.springframework.boot:spring-boot-starter-data-jpa")
-
-    // security
-    implementation("org.springframework.boot:spring-boot-starter-security")
-//    implementation("org.springframework.security:spring-security-web:7.2.0") 윗 줄이 더 상위 객체
-
-    // validation
-    implementation("org.springframework.boot:spring-boot-starter-validation:4.2.0")
-
-    compileOnly("org.projectlombok:lombok")
-    developmentOnly("org.springframework.boot:spring-boot-devtools")
-    annotationProcessor("org.projectlombok:lombok")
-    testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-thymeleaf-test")
-    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
-    testCompileOnly("org.projectlombok:lombok")
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-    testAnnotationProcessor("org.projectlombok:lombok")
+val verifyModuleIsolation = tasks.register("verifyModuleIsolation") {
+    group = "verification"
+    description = "Checks that no module declares a project dependency."
+    doLast {
+        allprojects.forEach { module ->
+            module.configurations.forEach { configuration ->
+                check(configuration.dependencies.none { it is ProjectDependency }) {
+                    "Project dependency found in ${module.path}:${configuration.name}"
+                }
+            }
+        }
+    }
 }
 
-tasks.withType<Test> {
-    useJUnitPlatform()
+tasks.named("assemble") {
+    dependsOn(subprojects.map { "${it.path}:assemble" })
 }
 
-tasks.named("jar") {
-    enabled = false
+tasks.named("check") {
+    dependsOn(verifyModuleIsolation)
+    dependsOn(subprojects.map { "${it.path}:check" })
 }
