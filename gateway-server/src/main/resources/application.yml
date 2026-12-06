@@ -9,17 +9,26 @@ spring:
         webflux:
           routes:
             - id: member-service
-              uri: ${MEMBER_SERVICE_URL:http://localhost:8081}
+              uri: lb://member-service # Eureka에 등록된 서비스 이름으로 조회
               predicates:
                 - Path=/member,/member/**
+
             - id: item-service
-              uri: ${ITEM_SERVICE_URL:http://localhost:8082}
+              uri: lb://item-service
               predicates:
                 - Path=/item,/item/**
+
             - id: order-service
-              uri: ${ORDER_SERVICE_URL:http://localhost:8083}
+              uri: lb://order-service
               predicates:
                 - Path=/order,/order/**
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
+    register-with-eureka: true
+    fetch-registry: true
 
 server:
   port: ${SERVER_PORT:8080}

@@ -10,7 +10,11 @@ import java.time.Duration;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-@SpringBootTest(properties = "spring.cloud.config.enabled=false")
+@SpringBootTest(properties = {
+		"spring.cloud.config.enabled=false",
+		"eureka.client.register-with-eureka=false",
+		"eureka.client.fetch-registry=false"
+})
 class GatewayServerApplicationTests {
 
 	@Autowired
@@ -22,9 +26,9 @@ class GatewayServerApplicationTests {
 
 		assertThat(definitions).extracting(route -> route.getId(), route -> route.getUri().toString())
 				.containsExactlyInAnyOrder(
-						tuple("member-service", "http://localhost:8081"),
-						tuple("item-service", "http://localhost:8082"),
-						tuple("order-service", "http://localhost:8083"));
+						tuple("member-service", "lb://member-service"),
+						tuple("item-service", "lb://item-service"),
+						tuple("order-service", "lb://order-service"));
 		assertThat(definitions).allSatisfy(route -> {
 			String domain = route.getId().replace("-service", "");
 			assertThat(route.getPredicates()).singleElement().satisfies(predicate -> {
